@@ -1,278 +1,53 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MultiMarket AlgoAI — QuantGini AI + MAHAKAAL Radar</title>
-  <meta name="theme-color" content="#0b1020" />
-  <style>
-    :root {
-      --bg: #0b1020; --panel: #121a30; --panel-2: #18223f; --text: #e6ecf8;
-      --muted: #96a4c4; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b;
-      --bad: #ef4444; --border: rgba(148,163,184,0.18);
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
-    header {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-      padding: 14px 20px; border-bottom: 1px solid var(--border); background: rgba(18,26,48,0.95);
-      position: sticky; top: 0; z-index: 10;
-    }
-    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .brand h1 { margin: 0; font-size: 1.08rem; }
-    .badge { font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
-    .controls, .tabs, .row-form, .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button, select, input { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 0.85rem; }
-    button { cursor: pointer; font-weight: 600; }
-    button:hover, .tab-btn.active { border-color: var(--accent); }
-    .tab-btn.active { background: var(--accent); color: #06101d; }
-    .kill-off { background: rgba(34,197,94,0.16); border-color: var(--ok); color: #bbf7d0; }
-    .kill-on { background: rgba(239,68,68,0.18); border-color: var(--bad); color: #fecaca; }
-    main { max-width: 1300px; margin: 18px auto; padding: 0 16px 48px; }
-    .tabs { margin-bottom: 14px; }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; margin-bottom: 14px; }
-    @media (max-width: 980px) { .split { grid-template-columns: 1fr; } }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-    .card h2, .card h3 { margin: 0 0 8px; font-size: 0.9rem; color: var(--muted); font-weight: 600; }
-    .kpi { font-size: 1.38rem; font-weight: 700; }
-    .sub, .note { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); }
-    .pill { padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
-    .ok { background: rgba(34,197,94,0.16); color: #86efac; }
-    .warn { background: rgba(245,158,11,0.16); color: #fcd34d; }
-    .bad { background: rgba(239,68,68,0.16); color: #fca5a5; }
-    canvas { width: 100%; height: 260px; background: var(--panel-2); border-radius: 10px; border: 1px solid var(--border); }
-    .star { cursor: pointer; font-size: 1rem; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="brand">
-      <h1>MultiMarket AlgoAI</h1>
-      <span class="badge">QuantGini AI + MAHAKAAL Radar</span>
-    </div>
-    <div class="controls">
-      <select id="brokerGate">
-        <option value="SHADOW">Broker Gate: Shadow / Sim</option>
-        <option value="DHAN">Dhan (30D Active Check)</option>
-        <option value="FYERS">FYERS (Mapped Check)</option>
-        <option value="INDMONEY">INDmoney (Mapped Check)</option>
-        <option value="LEMONN">Lemonn (Pipeline)</option>
-      </select>
-      <button id="killBtn" class="kill-off" type="button">Kill-Switch: ARMED</button>
-    </div>
-  </header>
+create table if not exists public.strategies (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  name text not null,
+  instrument text not null,
+  mode text default 'INTRADAY',
+  entry_time text default '09:20',
+  exit_time text default '15:15',
+  sl_pct numeric default 1.5,
+  target_pct numeric default 3.0,
+  legs jsonb default '[]'::jsonb,
+  created_at timestamptz default now()
+);
 
-  <main>
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="mahakaal" type="button">MAHAKAAL Radar (218 F&amp;O)</button>
-      <button class="tab-btn" data-tab="quantgini" type="button">QuantGini AI Builder &amp; 20Y MC</button>
-      <button class="tab-btn" data-tab="vda" type="button">VDA Tax &amp; TDS</button>
-      <button class="tab-btn" data-tab="audit" type="button">Audit &amp; FX Gate</button>
-    </div>
+create table if not exists public.backtest_runs (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  strategy_name text not null,
+  net_pnl numeric not null,
+  win_rate numeric not null,
+  max_drawdown numeric not null,
+  sharpe numeric,
+  equity_curve jsonb default '[]'::jsonb,
+  created_at timestamptz default now()
+);
 
-    <section id="mahakaal" class="panel active">
-      <div class="grid">
-        <div class="card"><h2>Tracked Universe</h2><div class="kpi">218 F&amp;O</div><div class="sub">7 TFs · 5m primary refresh</div></div>
-        <div class="card"><h2>Above Red Bar</h2><div class="kpi" style="color:var(--ok);">114</div><div class="sub">Bullish breakout bias</div></div>
-        <div class="card"><h2>Below Red Bar</h2><div class="kpi" style="color:var(--bad);">54</div><div class="sub">Bearish / short radar</div></div>
-        <div class="card"><h2>Within / Sideways</h2><div class="kpi" style="color:var(--warn);">50</div><div class="sub">Trikal 12:30–13:00 watch</div></div>
-      </div>
+create table if not exists public.scanner_snapshots (
+  id uuid default gen_random_uuid() primary key,
+  scanner_type text not null,
+  symbol text not null,
+  signal text not null,
+  score numeric,
+  meta jsonb default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
 
-      <div class="card">
-        <h3>Red Bar Theory &amp; Trikal Radar Scanner (Sample + Watchlist)</h3>
-        <div class="filters" style="margin-bottom:10px;">
-          <select id="redFilter">
-            <option value="ALL">All Red Bar States</option>
-            <option value="ABOVE">Above Red Bar</option>
-            <option value="BELOW">Below Red Bar</option>
-            <option value="WITHIN">Within Red Bar</option>
-          </select>
-          <select id="sectorFilter">
-            <option value="ALL">All Sectors</option>
-            <option value="INDEX">Indices</option>
-            <option value="FIN">Financials</option>
-            <option value="COM">MCX Commodities</option>
-            <option value="CRYPTO">Crypto</option>
-          </select>
-          <label><input type="checkbox" id="watchlistOnly" /> Starred Watchlist Only</label>
-          <label><input type="checkbox" id="trikalToggle" checked /> Show 12:30–13:00 Trikal Status</label>
-        </div>
-        <table>
-          <thead>
-            <tr><th>★</th><th>Symbol</th><th>Sector</th><th>5m/15m/1H</th><th>Red Bar State</th><th>Trikal 12:30</th><th>AI Renko</th></tr>
-          </thead>
-          <tbody id="radarBody"></tbody>
-        </table>
-      </div>
-    </section>
+alter table public.strategies enable row level security;
+alter table public.backtest_runs enable row level security;
+alter table public.scanner_snapshots enable row level security;
 
-    <section id="quantgini" class="panel">
-      <div class="split">
-        <div class="card">
-          <h3>AI Strategy &amp; Basket Generator (Capital + Target ROI)</h3>
-          <div class="row-form">
-            <input id="qgCapital" type="number" value="1000000" min="50000" step="50000" />
-            <input id="qgRoi" type="number" value="18" min="5" max="60" step="1" />
-            <input id="qgVol" type="number" value="15" min="4" max="60" step="1" />
-            <button id="genBasketBtn" type="button">Generate AI Basket</button>
-          </div>
-          <table>
-            <thead><tr><th>Sleeve</th><th>Allocation</th><th>Logic</th><th>Est. ₹ / Yr</th></tr></thead>
-            <tbody id="basketBody"></tbody>
-          </table>
-        </div>
-        <div class="card">
-          <h3>20-Year Monte Carlo Equity Paths</h3>
-          <canvas id="mcCanvas" width="560" height="260"></canvas>
-          <div class="note" id="mcSummary">Click "Generate AI Basket" to simulate 20Y paths.</div>
-        </div>
-      </div>
-    </section>
+create policy "Users manage own strategies"
+  on public.strategies for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
-    <section id="vda" class="panel">
-      <div class="card">
-        <h3>VDA (Crypto) 30% Tax &amp; 1% TDS Estimator</h3>
-        <div class="row-form">
-          <input id="sellVal" type="number" value="500000" />
-          <input id="costVal" type="number" value="420000" />
-          <button id="calcVda" type="button">Calculate</button>
-        </div>
-        <div class="grid" style="margin-top:12px;">
-          <div class="card"><h2>Net Gain</h2><div class="kpi" id="vdaGain">₹80,000</div></div>
-          <div class="card"><h2>30% VDA Tax</h2><div class="kpi" id="vdaTax">₹24,000</div></div>
-          <div class="card"><h2>1% TDS</h2><div class="kpi" id="vdaTds">₹5,000</div></div>
-        </div>
-      </div>
-    </section>
+create policy "Users manage own backtests"
+  on public.backtest_runs for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
-    <section id="audit" class="panel">
-      <div class="card">
-        <h3>Audit Log &amp; Fail-Closed FX Gate</h3>
-        <p class="note">FX jurisdiction gate remains <strong>LOCKED (FAIL-CLOSED)</strong>. Broker mapping is read-only in this static PWA.</p>
-        <table>
-          <thead><tr><th>Time</th><th>Source</th><th>Event</th><th>State</th></tr></thead>
-          <tbody id="auditBody">
-            <tr><td>Boot</td><td>fx-gate</td><td>Fail-closed jurisdiction lock active</td><td><span class="pill bad">LOCKED</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    const rows = [
-      { sym:'NIFTY 50', sec:'INDEX', tf:'↑ / ↑ / ↑', red:'ABOVE', trikal:'BREAKOUT', renko:'LONG (Age 4)', star:true },
-      { sym:'BANKNIFTY', sec:'INDEX', tf:'↑ / → / ↑', red:'WITHIN', trikal:'RANGE', renko:'WAIT', star:true },
-      { sym:'SBIN', sec:'FIN', tf:'↑ / ↑ / ↑', red:'ABOVE', trikal:'ABOVE', renko:'LONG (Age 7)', star:false },
-      { sym:'TATASTEEL', sec:'FIN', tf:'↓ / ↓ / ↓', red:'BELOW', trikal:'BELOW', renko:'SHORT (Age 3)', star:false },
-      { sym:'GOLDM', sec:'COM', tf:'↑ / ↑ / →', red:'ABOVE', trikal:'ABOVE', renko:'LONG (Age 6)', star:true },
-      { sym:'BTC/INR', sec:'CRYPTO', tf:'↑ / ↑ / ↑', red:'ABOVE', trikal:'TDS 1%', renko:'LONG (Age 2)', star:false }
-    ];
-
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById(btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'quantgini') runMC();
-    }));
-
-    const auditBody = document.getElementById('auditBody');
-    function logEvent(src, ev, cls, st) {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${new Date().toLocaleTimeString('en-IN',{hour12:false})}</td><td>${src}</td><td>${ev}</td><td><span class="pill ${cls}">${st}</span></td>`;
-      auditBody.prepend(tr);
-    }
-
-    let killed = false;
-    const killBtn = document.getElementById('killBtn');
-    killBtn.addEventListener('click', () => {
-      killed = !killed;
-      killBtn.textContent = killed ? 'Kill-Switch: ENGAGED' : 'Kill-Switch: ARMED';
-      killBtn.className = killed ? 'kill-on' : 'kill-off';
-      logEvent('operator', killed ? 'Global Kill-Switch ENGAGED' : 'Kill-Switch ARMED', killed ? 'bad' : 'ok', killed ? 'HALTED' : 'SAFE');
-    });
-
-    function renderRadar() {
-      const rf = document.getElementById('redFilter').value;
-      const sf = document.getElementById('sectorFilter').value;
-      const wo = document.getElementById('watchlistOnly').checked;
-      const showT = document.getElementById('trikalToggle').checked;
-      const tb = document.getElementById('radarBody');
-      tb.innerHTML = '';
-      rows.filter(r => (rf==='ALL'||r.red===rf) && (sf==='ALL'||r.sec===sf) && (!wo||r.star))
-        .forEach(r => {
-          const cls = r.red==='ABOVE' ? 'ok' : r.red==='BELOW' ? 'bad' : 'warn';
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td><span class="star">${r.star ? '★' : '☆'}</span></td>
-            <td><strong>${r.sym}</strong></td><td>${r.sec}</td><td>${r.tf}</td>
-            <td><span class="pill ${cls}">${r.red}</span></td>
-            <td>${showT ? r.trikal : '—'}</td><td>${r.renko}</td>`;
-          tr.querySelector('.star').addEventListener('click', () => { r.star = !r.star; renderRadar(); });
-          tb.appendChild(tr);
-        });
-    }
-    ['redFilter','sectorFilter','watchlistOnly','trikalToggle'].forEach(id => document.getElementById(id).addEventListener('change', renderRadar));
-    renderRadar();
-
-    function randn() {
-      let u = 0, v = 0;
-      while (!u) u = Math.random(); while (!v) v = Math.random();
-      return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
-    }
-
-    function runMC() {
-      const cap = Math.max(50000, Number(document.getElementById('qgCapital').value) || 1000000);
-      const roi = (Number(document.getElementById('qgRoi').value) || 18) / 100;
-      const vol = Math.max(0.04, (Number(document.getElementById('qgVol').value) || 15) / 100);
-      const sleeves = [
-        ['NSE Core Index (CPR+ST)', 0.45, 'Trend + Intraday Hedge'],
-        ['MCX Gold/Silver Sleeve', 0.30, 'Session Midpoint + Breakout'],
-        ['VDA / Reserve Buffer', 0.25, 'Low-Turnover + Tax Reserve']
-      ];
-      document.getElementById('basketBody').innerHTML = sleeves.map(([n,w,l]) =>
-        `<tr><td>${n}</td><td>${Math.round(w*100)}%</td><td>${l}</td><td>₹${Math.round(cap*w*roi).toLocaleString('en-IN')}</td></tr>`
-      ).join('');
-
-      const c = document.getElementById('mcCanvas'), ctx = c.getContext('2d');
-      ctx.clearRect(0,0,c.width,c.height);
-      const paths = 40, yrs = 20, all = [];
-      let maxV = cap;
-      for (let p=0;p<paths;p++){
-        const s=[cap]; let v=cap;
-        for (let y=1;y<=yrs;y++){ v=Math.max(0,v*Math.exp((roi-0.5*vol*vol)+vol*randn())); s.push(v); if(v>maxV)maxV=v; }
-        all.push(s);
-      }
-      all.forEach(s=>{
-        ctx.strokeStyle='rgba(56,189,248,0.25)'; ctx.beginPath();
-        s.forEach((v,i)=>{ const x=40+(i/yrs)*(c.width-55), y=c.height-24-(v/maxV)*(c.height-40); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
-        ctx.stroke();
-      });
-      const fin = all.map(s=>s[yrs]).sort((a,b)=>a-b);
-      const fmt = n => '₹'+(n/1e5).toFixed(1)+'L';
-      document.getElementById('mcSummary').textContent = `20Y Terminal — P10: ${fmt(fin[4])} | Median: ${fmt(fin[20])} | P90: ${fmt(fin[36])}`;
-    }
-    document.getElementById('genBasketBtn').addEventListener('click', runMC);
-    runMC();
-
-    function calcVda(){
-      const sell=Math.max(0,Number(document.getElementById('sellVal').value)||0);
-      const cost=Math.max(0,Number(document.getElementById('costVal').value)||0);
-      const gain=Math.max(0,sell-cost);
-      const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
-      document.getElementById('vdaGain').textContent=fmt(gain);
-      document.getElementById('vdaTax').textContent=fmt(gain*0.30);
-      document.getElementById('vdaTds').textContent=fmt(sell*0.01);
-    }
-    document.getElementById('calcVda').addEventListener('click', calcVda);
-    calcVda();
-  </script>
-</body>
-</html>
+create policy "Authenticated users read scanners"
+  on public.scanner_snapshots for select
+  using (auth.role() = 'authenticated');
